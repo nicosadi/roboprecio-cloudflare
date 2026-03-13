@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoboPrecios — Comparador de Electrodomésticos Argentina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #181c23;
+    --border: #2a3040;
+    --accent: #00e8b0;
+    --accent2: #0af;
+    --text: #e8eaf0;
+    --muted: #7a8498;
+    --danger: #ff5566;
+    --warn: #ffb340;
+  }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* === GRID BG === */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,232,176,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,232,176,.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* === LAYOUT === */
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 1.5rem; position: relative; z-index: 1; }
+
+  /* === HEADER === */
+  header {
+    padding: 2.5rem 0 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo-area { display: flex; align-items: center; gap: 1rem; }
+
+  /* === ROBOT SVG === */
+  .robot {
+    width: 64px; height: 64px;
+    flex-shrink: 0;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+
+  h1 {
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  h1 span { color: var(--accent); }
+  .tagline {
+    font-family: 'Space Mono', monospace;
+    font-size: .75rem;
+    color: var(--muted);
+    margin-top: .3rem;
+    letter-spacing: .04em;
+  }
+
+  /* === SEARCH === */
+  .search-zone { padding: 2rem 0; }
+
+  .search-row {
+    display: flex;
+    gap: .75rem;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: .5rem;
+    transition: border-color .2s;
+  }
+  .search-row:focus-within { border-color: var(--accent); }
+
+  .search-row input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    color: var(--text);
+    padding: .5rem .75rem;
+  }
+  .search-row input::placeholder { color: var(--muted); }
+
+  .btn-search {
+    background: var(--accent);
+    color: #040a08;
+    border: none;
+    border-radius: 8px;
+    padding: .6rem 1.4rem;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: .9rem;
+    cursor: pointer;
+    transition: opacity .15s, transform .1s;
+    white-space: nowrap;
+    display: flex; align-items: center; gap: .4rem;
+  }
+  .btn-search:hover { opacity: .85; }
+  .btn-search:active { transform: scale(.97); }
+  .btn-search:disabled { opacity: .5; cursor: not-allowed; }
+
+  .search-hint {
+    margin-top: .75rem;
+    display: flex; gap: .5rem; flex-wrap: wrap;
+  }
+  .chip {
+    font-family: 'Space Mono', monospace;
+    font-size: .7rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: .3rem .75rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+  }
+  .chip:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* === STATUS === */
+  .status-bar {
+    font-family: 'Space Mono', monospace;
+    font-size: .75rem;
+    color: var(--muted);
+    display: flex; align-items: center; gap: .6rem;
+    min-height: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 1.2s ease-in-out infinite;
+    display: none;
+  }
+  .dot.active { display: block; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+
+  /* === RESULTS === */
+  #results { padding-bottom: 4rem; }
+
+  .section-title {
+    font-family: 'Space Mono', monospace;
+    font-size: .7rem;
+    letter-spacing: .15em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    display: flex; align-items: center; gap: .75rem;
+  }
+  .section-title::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  /* Summary card */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: .75rem;
+    margin-bottom: 2rem;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+  }
+  .stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: .65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    margin-bottom: .4rem;
+  }
+  .stat-val {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .stat-val.green { color: var(--accent); }
+  .stat-val.red { color: var(--danger); }
+
+  /* Price cards */
+  .price-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+
+  .price-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    position: relative;
+    transition: border-color .2s, transform .15s;
+    display: flex; flex-direction: column; gap: .75rem;
+  }
+  .price-card:hover { border-color: rgba(0,232,176,.35); transform: translateY(-2px); }
+  .price-card.best { border-color: var(--accent); }
+  .price-card.best::before {
+    content: 'MEJOR PRECIO';
+    position: absolute;
+    top: -1px; right: 1rem;
+    background: var(--accent);
+    color: #040a08;
+    font-family: 'Space Mono', monospace;
+    font-size: .6rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    padding: .2rem .6rem;
+    border-radius: 0 0 6px 6px;
+  }
+
+  .card-store {
+    font-weight: 700;
+    font-size: 1rem;
+    display: flex; align-items: center; gap: .5rem;
+  }
+  .store-icon {
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: .6rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .card-product {
+    font-size: .82rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .card-price {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .card-price small {
+    font-size: .65rem;
+    color: var(--muted);
+    display: block;
+    margin-top: .15rem;
+  }
+
+  .card-meta {
+    font-family: 'Space Mono', monospace;
+    font-size: .68rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    padding-top: .6rem;
+    display: flex; flex-direction: column; gap: .2rem;
+  }
+
+  .card-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    font-family: 'Space Mono', monospace;
+    font-size: .7rem;
+    color: var(--accent2);
+    text-decoration: none;
+    margin-top: auto;
+    padding-top: .5rem;
+  }
+  .card-link:hover { text-decoration: underline; }
+
+  /* Analysis section */
+  .analysis-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 10px 10px 0;
+    padding: 1.25rem 1.5rem;
+    margin-top: 1.5rem;
+  }
+  .analysis-box h3 {
+    font-size: .8rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--accent);
+    letter-spacing: .08em;
+    margin-bottom: .75rem;
+  }
+  .analysis-box p {
+    font-size: .88rem;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  /* Error */
+  .error-msg {
+    background: rgba(255,85,102,.08);
+    border: 1px solid rgba(255,85,102,.3);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    color: var(--danger);
+    font-family: 'Space Mono', monospace;
+    font-size: .8rem;
+  }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: var(--muted);
+  }
+  .empty-state .big-robot {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    animation: float 3s ease-in-out infinite;
+  }
+  .empty-state p { font-family: 'Space Mono', monospace; font-size: .8rem; line-height: 1.8; }
+
+  /* Skeleton loader */
+  .skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+  .skeleton-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    display: flex; flex-direction: column; gap: .75rem;
+  }
+  .skel {
+    background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite;
+    border-radius: 4px;
+  }
+  @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo-area">
+      <!-- Robot SVG -->
+      <svg class="robot" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Antenna -->
+        <line x1="32" y1="4" x2="32" y2="12" stroke="#00e8b0" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="32" cy="3" r="3" fill="#00e8b0"/>
+        <!-- Head -->
+        <rect x="14" y="12" width="36" height="26" rx="7" fill="#181c23" stroke="#2a3040" stroke-width="1.5"/>
+        <!-- Eyes -->
+        <rect x="20" y="20" width="10" height="8" rx="3" fill="#00e8b0" opacity=".9"/>
+        <rect x="34" y="20" width="10" height="8" rx="3" fill="#00aaffcc" opacity=".9"/>
+        <!-- Pupils -->
+        <circle cx="25" cy="24" r="2.5" fill="#040a08"/>
+        <circle cx="39" cy="24" r="2.5" fill="#040a08"/>
+        <!-- Mouth -->
+        <rect x="22" y="32" width="20" height="3" rx="1.5" fill="#2a3040"/>
+        <rect x="22" y="32" width="8" height="3" rx="1.5" fill="#00e8b0"/>
+        <!-- Neck -->
+        <rect x="28" y="38" width="8" height="5" rx="2" fill="#2a3040"/>
+        <!-- Body -->
+        <rect x="10" y="43" width="44" height="18" rx="8" fill="#181c23" stroke="#2a3040" stroke-width="1.5"/>
+        <!-- Body lights -->
+        <circle cx="22" cy="52" r="3" fill="#00e8b0" opacity=".7"/>
+        <circle cx="32" cy="52" r="3" fill="#00aaff" opacity=".7"/>
+        <circle cx="42" cy="52" r="3" fill="#ffb340" opacity=".7"/>
+        <!-- Arms -->
+        <rect x="2" y="46" width="8" height="12" rx="4" fill="#181c23" stroke="#2a3040" stroke-width="1.5"/>
+        <rect x="54" y="46" width="8" height="12" rx="4" fill="#181c23" stroke="#2a3040" stroke-width="1.5"/>
+      </svg>
+      <div>
+        <h1>Robo<span>Precios</span></h1>
+        <div class="tagline">// comparador IA · mercado argentino</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="search-zone">
+    <div class="search-row">
+      <input type="text" id="searchInput" placeholder="Ej: heladera no frost 400 litros, lavarropas 8kg, smart TV 55&quot;..." autocomplete="off"/>
+      <button class="btn-search" id="searchBtn" onclick="buscar()">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="2"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Comparar
+      </button>
+    </div>
+    <div class="search-hint" id="chips">
+      <span class="chip" onclick="setSearch('heladera no frost 400 litros')">Heladera No Frost</span>
+      <span class="chip" onclick="setSearch('lavarropas automático 8kg')">Lavarropas 8kg</span>
+      <span class="chip" onclick="setSearch('smart TV 55 pulgadas 4K')">Smart TV 55"</span>
+      <span class="chip" onclick="setSearch('microondas 28 litros')">Microondas</span>
+      <span class="chip" onclick="setSearch('aire acondicionado 3000 frigorías split')">Aire Acondicionado</span>
+      <span class="chip" onclick="setSearch('lavavajillas')">Lavavajillas</span>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="dot" id="dot"></div>
+    <span id="statusText">Ingresá un producto para comparar precios en tiendas argentinas</span>
+    <button class="chip" onclick="loadDeals(true)">Actualizar ranking ahora</button>
+  </div>
+
+  <div id="results">
+    <div class="empty-state">
+      <div class="big-robot">🤖</div>
+      <p>Cargando mejores descuentos detectados...<br><br>También podés escribir un producto para comparar manualmente.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORES = {
+  'fravega': { color: '#c0392b', bg: '#2d1010', label: 'FR' },
+  'garbarino': { color: '#e67e22', bg: '#2d1a08', label: 'GA' },
+  'musimundo': { color: '#2980b9', bg: '#0d1e2d', label: 'MU' },
+  'mercadolibre': { color: '#ffe000', bg: '#2d2a00', label: 'ML' },
+  'megatone': { color: '#8e44ad', bg: '#1e0d2d', label: 'ME' },
+  'cetrogar': { color: '#16a085', bg: '#0d2d27', label: 'CE' },
+  'nexo': { color: '#27ae60', bg: '#0d2d18', label: 'NX' },
+};
+
+let currentDealsPayload = null;
+let selectedCategory = 'TODAS';
+
+function getStoreStyle(storeName) {
+  const key = Object.keys(STORES).find(k => storeName.toLowerCase().includes(k));
+  return key ? STORES[key] : { color: '#7a8498', bg: '#1a1e28', label: storeName.substring(0,2).toUpperCase() };
+}
+
+function setSearch(text) {
+  document.getElementById('searchInput').value = text;
+  buscar();
+}
+
+document.getElementById('searchInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') buscar();
+});
+
+function formatPeso(n) {
+  if (!n || isNaN(n)) return null;
+  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
+}
+
+function setStatus(text, active = false) {
+  document.getElementById('statusText').textContent = text;
+  document.getElementById('dot').className = 'dot' + (active ? ' active' : '');
+}
+
+function showSkeleton() {
+  const n = 4;
+  document.getElementById('results').innerHTML = `<div class="skeleton-grid">${Array(n).fill(`
+    <div class="skeleton-card">
+      <div class="skel" style="height:18px;width:60%"></div>
+      <div class="skel" style="height:12px;width:85%"></div>
+      <div class="skel" style="height:28px;width:50%"></div>
+      <div class="skel" style="height:10px;width:70%"></div>
+    </div>`).join('')}</div>`;
+}
+
+function extractJSON(text) {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start === -1 || end === -1) return null;
+  try { return JSON.parse(text.slice(start, end + 1)); } catch { return null; }
+}
+
+function setCategory(cat) {
+  selectedCategory = cat;
+  if (currentDealsPayload) renderDeals(currentDealsPayload);
+}
+
+function sparklineSvg(values = []) {
+  if (!Array.isArray(values) || values.length < 2) return '—';
+  const w = 120, h = 28, pad = 2;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = (max - min) || 1;
+  const pts = values.map((v, i) => {
+    const x = pad + (i * (w - pad * 2)) / (values.length - 1);
+    const y = h - pad - ((v - min) * (h - pad * 2)) / span;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  return `<svg width="120" height="28" viewBox="0 0 120 28" xmlns="http://www.w3.org/2000/svg"><polyline fill="none" stroke="#00e8b0" stroke-width="2" points="${pts}"/></svg>`;
+}
+
+function renderDeals(payload) {
+  currentDealsPayload = payload;
+  const allDeals = payload?.deals || [];
+  const categories = ['TODAS', ...(payload?.categories || [])];
+  const deals = selectedCategory === 'TODAS'
+    ? allDeals
+    : allDeals.filter(d => d.categoria === selectedCategory);
+
+  if (!deals.length) {
+    document.getElementById('results').innerHTML = `
+      <div class="section-title">TOP DESCUENTOS DETECTADOS (0)</div>
+      <div class="search-hint" style="margin-bottom:1rem;">${categories.map(c => `<span class="chip" onclick="setCategory('${c}')" style="${selectedCategory===c?'color:var(--accent);border-color:var(--accent);':''}">${c}</span>`).join('')}</div>
+      <div class="empty-state">
+        <div class="big-robot">🛰️</div>
+        <p>No encontré descuentos para esta categoría en este momento.</p>
+      </div>`;
+    return;
+  }
+
+  let html = `<div class="section-title">TOP DESCUENTOS DETECTADOS (${deals.length})</div>`;
+  html += `<div class="search-hint" style="margin-bottom:1rem;">${categories.map(c => `<span class="chip" onclick="setCategory('${c}')" style="${selectedCategory===c?'color:var(--accent);border-color:var(--accent);':''}">${c}</span>`).join('')}</div>`;
+  html += `<div class="price-grid">`;
+
+  deals.forEach((d, i) => {
+    html += `
+      <div class="price-card ${i === 0 ? 'best' : ''}">
+        <div class="card-store">
+          <div class="store-icon" style="background:#0d2d27;color:#00e8b0;border:1px solid #00e8b040">${String(d.mejor_tienda || '?').slice(0,2).toUpperCase()}</div>
+          ${d.mejor_tienda}
+        </div>
+        <div class="card-product">${d.producto || ''}</div>
+        <div class="card-price">
+          ${formatPeso(d.mejor_precio_ars)}
+          <small>Promedio resto: ${formatPeso(d.promedio_resto_ars)}</small>
+        </div>
+        <div class="card-meta">
+          <span>🏷️ Categoría: ${d.categoria || 'General'}</span>
+          <span>🔥 Descuento detectado: <strong>${d.descuento_pct}%</strong></span>
+          <span>💸 Diferencia aprox: ${formatPeso(d.diferencia_ars)}</span>
+          <span>🧾 Tiendas relevadas: ${d.tiendas_relevadas}</span>
+          <span>✅ Confiabilidad: ${d.confiabilidad_score}/100</span>
+          <span>📈 Histórico: ${d.historial_promedio_pct ?? 'n/d'}% (${d.historial_muestras || 0} muestras)</span>
+          <span>📉 Tendencia: ${sparklineSvg(d.historial_descuento_pct)}</span>
+          <span>🌐 Fuente: ${d.dominio_fuente || 'n/d'}</span>
+        </div>
+        ${d.url ? `<a class="card-link" href="${d.url}" target="_blank">Ver oferta ↗</a>` : ''}
+      </div>`;
+  });
+
+  html += `</div>`;
+  document.getElementById('results').innerHTML = html;
+  setStatus(`Ranking actualizado: ${allDeals.length} ofertas > ${payload.min_discount_pct}%`, false);
+}
+
+async function loadDeals(force = false) {
+  try {
+    setStatus('Buscando mejores descuentos del mercado...', true);
+    const res = await fetch(`/api/deals${force ? '?refresh=1' : ''}`);
+    if (!res.ok) throw new Error('No se pudo cargar ranking de descuentos');
+    const payload = await res.json();
+    renderDeals(payload);
+  } catch (err) {
+    setStatus('No se pudo cargar ranking automático', false);
+  }
+}
+
+async function buscar() {
+  const query = document.getElementById('searchInput').value.trim();
+  if (!query) return;
+
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  setStatus('Inicializando robot de búsqueda...', true);
+  showSkeleton();
+
+  try {
+    setStatus('Buscando precios en Frávega, Garbarino, Musimundo...', true);
+
+    const res = await fetch('/api/compare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `HTTP ${res.status}`);
+    }
+
+    setStatus('Procesando resultados...', true);
+    const parsed = await res.json();
+
+    if (!parsed || !parsed.resultados) {
+      renderTexto(query, 'No se pudo interpretar la respuesta del backend.');
+    } else {
+      renderResultados(parsed);
+    }
+
+  } catch (err) {
+    setStatus('Error al buscar', false);
+    document.getElementById('results').innerHTML = `<div class="error-msg">⚠ Error: ${err.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    setStatus('Búsqueda completada', false);
+  }
+}
+
+function renderResultados(data) {
+  const { resultados, producto, analisis, recomendacion, fecha } = data;
+  if (!resultados || resultados.length === 0) {
+    document.getElementById('results').innerHTML = `<div class="error-msg">No se encontraron precios para este producto.</div>`;
+    return;
+  }
+
+  const precios = resultados.map(r => r.precio_ars).filter(Boolean);
+  const minPrecio = Math.min(...precios);
+  const maxPrecio = Math.max(...precios);
+  const diff = maxPrecio - minPrecio;
+  const pctDiff = precios.length > 1 ? ((diff / minPrecio) * 100).toFixed(0) : 0;
+
+  const bestTienda = resultados.find(r => r.precio_ars === minPrecio);
+
+  let html = '';
+
+  // Título
+  html += `<div class="section-title">RESUMEN · ${(producto || '').toUpperCase()}</div>`;
+
+  // Stats
+  html += `<div class="summary-grid">
+    <div class="stat-card"><div class="stat-label">Mejor precio</div><div class="stat-val green">${formatPeso(minPrecio)}</div></div>
+    <div class="stat-card"><div class="stat-label">Precio más alto</div><div class="stat-val red">${formatPeso(maxPrecio)}</div></div>
+    <div class="stat-card"><div class="stat-label">Diferencia</div><div class="stat-val">${pctDiff}%</div></div>
+    <div class="stat-card"><div class="stat-label">Tiendas</div><div class="stat-val">${resultados.length}</div></div>
+  </div>`;
+
+  // Price cards
+  html += `<div class="section-title">PRECIOS POR TIENDA</div>`;
+  html += `<div class="price-grid">`;
+
+  resultados.forEach(r => {
+    const esBest = r.precio_ars === minPrecio;
+    const st = getStoreStyle(r.tienda);
+    html += `
+    <div class="price-card ${esBest ? 'best' : ''}">
+      <div class="card-store">
+        <div class="store-icon" style="background:${st.bg};color:${st.color};border:1px solid ${st.color}40">${st.label}</div>
+        ${r.tienda}
+      </div>
+      <div class="card-product">${r.nombre_producto || ''}</div>
+      <div class="card-price">
+        ${r.precio_ars ? formatPeso(r.precio_ars) : 'Consultar'}
+        ${r.precio_cuotas ? `<small>${r.precio_cuotas}</small>` : ''}
+      </div>
+      <div class="card-meta">
+        ${r.condicion ? `<span>📦 ${r.condicion}</span>` : ''}
+        ${r.garantia ? `<span>🛡 ${r.garantia}</span>` : ''}
+        ${!r.disponible ? `<span style="color:var(--danger)">Sin stock</span>` : ''}
+      </div>
+      ${r.url ? `<a class="card-link" href="${r.url}" target="_blank">Ver en tienda ↗</a>` : ''}
+    </div>`;
+  });
+  html += `</div>`;
+
+  // Análisis
+  if (analisis) {
+    html += `<div class="analysis-box"><h3>// ANÁLISIS DEL ROBOT</h3><p>${analisis}</p></div>`;
+  }
+
+  setStatus(`Encontré ${resultados.length} tiendas · ${fecha || ''}`, false);
+  document.getElementById('results').innerHTML = html;
+}
+
+function renderTexto(producto, texto) {
+  document.getElementById('results').innerHTML = `
+    <div class="analysis-box">
+      <h3>// RESULTADOS PARA "${producto.toUpperCase()}"</h3>
+      <p style="white-space:pre-wrap;font-family:'Space Mono',monospace;font-size:.78rem">${texto}</p>
+    </div>`;
+}
+
+loadDeals();
+</script>
+</body>
+</html>
